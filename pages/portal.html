@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html class="dark scroll-smooth" lang="es">
+
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <title>Mi Cuenta &amp; Gestión de Licencias | TKD Judge Systems</title>
+  <meta name="description"
+    content="Portal de clientes y gestión de licencias de TKD Judge Systems. Consulta el estado de tu licencia, tiempo restante y descargas oficiales.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0e15">
+
+  <link rel="icon" type="image/svg+xml" href="../assets/icons/favicon.svg">
+  <link rel="alternate icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="apple-touch-icon" href="../assets/images/logo-systems.jpg">
+
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@600;700;800;900&display=swap"
+    rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'surface-lowest': '#0b0e15',
+            'surface': '#10131a',
+            'surface-card': '#161923',
+            'surface-elevated': '#1d212e',
+            'outline-soft': '#2c3144',
+            'primary-brand': '#1e5eff',
+            'primary-light': '#b6c4ff',
+            'gold-accent': '#e9c349',
+            'crimson-brand': '#cc003c'
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Montserrat', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      background-color: #0b0e15;
+      color: #e1e2ec;
+    }
+
+    .grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(67, 70, 86, 0.12) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(67, 70, 86, 0.12) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+  </style>
+</head>
+
+<body class="bg-surface-lowest text-[#e1e2ec] font-sans antialiased min-h-screen flex flex-col selection:bg-primary-brand selection:text-white">
+
+  <!-- Ambient Glow -->
+  <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+    <div class="absolute -top-60 left-1/4 w-[520px] h-[520px] bg-primary-brand/10 rounded-full blur-[140px]"></div>
+    <div class="absolute bottom-0 right-0 w-[420px] h-[420px] bg-crimson-brand/10 rounded-full blur-[140px]"></div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 border-b border-outline-soft/70 bg-surface-lowest/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="../index.html" class="flex items-center gap-3 group shrink-0">
+        <div class="h-9 w-9 rounded-lg overflow-hidden border border-outline-soft group-hover:border-primary-light/60 transition-colors">
+          <img src="../assets/images/logo-systems.jpg" alt="TKD Judge Systems" class="w-full h-full object-cover">
+        </div>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-1.5">
+            <span class="font-display font-black text-white text-sm sm:text-base tracking-tight leading-none">TKD JUDGE</span>
+            <span class="text-[9px] font-mono font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-primary-brand/20 text-primary-light border border-primary-light/30">PORTAL</span>
+          </div>
+          <span class="text-[10px] uppercase tracking-widest text-[#8d90a2] hidden sm:inline mt-0.5">Gestión de Licencias</span>
+        </div>
+      </a>
+
+      <!-- Authenticated Controls -->
+      <div id="header-user-bar" class="hidden flex items-center gap-2 sm:gap-3">
+        <div id="admin-view-switcher" class="hidden items-center bg-surface-card border border-outline-soft rounded-lg p-0.5 text-xs">
+          <button type="button" data-switch-view="admin"
+            class="view-switch-btn px-2.5 py-1 rounded-md font-semibold transition-colors">
+            Admin
+          </button>
+          <button type="button" data-switch-view="client"
+            class="view-switch-btn px-2.5 py-1 rounded-md font-semibold transition-colors">
+            Vista Cliente
+          </button>
+        </div>
+
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-card border border-outline-soft text-xs">
+          <span id="header-role-badge" class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase"></span>
+          <span id="header-user-email" class="text-[#c3c5d9] font-medium max-w-[200px] truncate"></span>
+        </div>
+
+        <button id="btn-refresh-portal" type="button" title="Actualizar datos"
+          class="p-2 rounded-lg bg-surface-card hover:bg-surface-elevated border border-outline-soft text-[#c3c5d9] hover:text-white transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+
+        <button id="btn-logout" type="button"
+          class="px-3 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/60 border border-red-500/30 text-red-200 hover:text-white text-xs font-semibold transition-colors">
+          Salir
+        </button>
+      </div>
+
+      <!-- Back link when logged out -->
+      <a id="header-back-btn" href="../index.html"
+        class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-surface-card hover:bg-surface-elevated text-white border border-outline-soft transition-colors flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path d="M10 19l-7-7m0 0l7-7m-7 7h18" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+        </svg>
+        <span>Volver al Inicio</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Global Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[90] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main Content -->
+  <main class="relative z-10 flex-1 w-full">
+
+    <!-- LOADING STATE -->
+    <section id="section-loading" class="min-h-[70vh] flex flex-col items-center justify-center px-4">
+      <div class="w-10 h-10 rounded-full border-2 border-primary-brand border-t-transparent animate-spin mb-4"></div>
+      <p class="text-sm text-[#8d90a2] font-mono">Conectando con TKD Judge Systems...</p>
+    </section>
+
+    <!-- AUTH SECTION (LOGIN / REGISTER / RECOVERY) -->
+    <section id="section-auth" class="hidden py-12 sm:py-16 px-4 grid-bg min-h-[calc(100vh-8rem)] flex items-center justify-center">
+      <div class="w-full max-w-md bg-surface-card/95 backdrop-blur border border-outline-soft rounded-2xl shadow-2xl overflow-hidden">
+        <div class="p-6 sm:p-8 border-b border-outline-soft/70 text-center bg-gradient-to-b from-surface-elevated/60 to-transparent">
+          <div class="w-16 h-16 mx-auto rounded-xl overflow-hidden border border-outline-soft shadow-lg mb-4">
+            <img src="../assets/images/logo-systems.jpg" alt="TKD Judge Systems" class="w-full h-full object-cover">
+          </div>
+          <h1 class="font-display font-black text-xl text-white tracking-tight">Portal TKD Judge Systems</h1>
+          <p class="text-xs text-[#8d90a2] mt-1.5">Consulta tus licencias activas o accede a la administración</p>
+        </div>
+
+        <div class="p-6 sm:p-8">
+          <!-- Mode Tabs -->
+          <div id="auth-tabs" class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface-lowest border border-outline-soft mb-6 text-xs font-bold">
+            <button type="button" data-auth-mode="login"
+              class="auth-tab-btn py-2 rounded-md transition-colors bg-primary-brand text-white">
+              Iniciar Sesión
+            </button>
+            <button type="button" data-auth-mode="register"
+              class="auth-tab-btn py-2 rounded-md transition-colors text-[#8d90a2] hover:text-white">
+              Crear Cuenta
+            </button>
+          </div>
+
+          <!-- Auth Feedback Alert -->
+          <div id="auth-alert" class="hidden mb-5 p-3.5 rounded-lg text-xs leading-relaxed border"></div>
+
+          <!-- Login / Register Form -->
+          <form id="auth-form" class="space-y-4">
+            <div>
+              <label for="auth-email" class="block text-xs font-semibold text-[#c3c5d9] mb-1.5">Correo electrónico</label>
+              <input id="auth-email" type="email" required autocomplete="email" placeholder="tu@correo.com"
+                class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand focus:ring-1 focus:ring-primary-brand text-sm text-white px-3.5 py-2.5 placeholder-[#64687d]">
+            </div>
+
+            <div id="auth-password-group">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="auth-password" class="block text-xs font-semibold text-[#c3c5d9]">Contraseña</label>
+                <button id="btn-forgot-password" type="button"
+                  class="text-[11px] text-primary-light hover:underline">
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
+              <input id="auth-password" type="password" required minlength="6" autocomplete="current-password"
+                placeholder="Mínimo 6 caracteres"
+                class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand focus:ring-1 focus:ring-primary-brand text-sm text-white px-3.5 py-2.5 placeholder-[#64687d]">
+            </div>
+
+            <div id="auth-confirm-group" class="hidden">
+              <label for="auth-password-confirm" class="block text-xs font-semibold text-[#c3c5d9] mb-1.5">Confirmar contraseña</label>
+              <input id="auth-password-confirm" type="password" minlength="6" autocomplete="new-password"
+                placeholder="Repite tu contraseña"
+                class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand focus:ring-1 focus:ring-primary-brand text-sm text-white px-3.5 py-2.5 placeholder-[#64687d]">
+            </div>
+
+            <button id="auth-submit-btn" type="submit"
+              class="w-full py-3 rounded-lg bg-primary-brand hover:bg-[#004ee8] text-white font-bold text-sm tracking-wide transition-all shadow-lg shadow-primary-brand/20 disabled:opacity-50">
+              Iniciar Sesión
+            </button>
+          </form>
+
+          <!-- Password Recovery Update Form (shown when arriving from email reset link) -->
+          <form id="reset-password-form" class="hidden space-y-4">
+            <div class="text-xs text-[#c3c5d9] bg-primary-brand/10 border border-primary-brand/30 rounded-lg p-3">
+              Ingresa tu nueva contraseña para completar la recuperación de tu cuenta.
+            </div>
+            <div>
+              <label for="new-password-input" class="block text-xs font-semibold text-[#c3c5d9] mb-1.5">Nueva contraseña</label>
+              <input id="new-password-input" type="password" required minlength="6" placeholder="Mínimo 6 caracteres"
+                class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand focus:ring-1 focus:ring-primary-brand text-sm text-white px-3.5 py-2.5">
+            </div>
+            <button id="reset-password-submit" type="submit"
+              class="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition-all">
+              Guardar Nueva Contraseña
+            </button>
+          </form>
+
+          <p class="mt-6 text-[11px] text-[#8d90a2] text-center leading-relaxed">
+            Usa el mismo correo electrónico con el que registraste tu academia o compra para ver tus licencias automáticamente.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- CLIENT PORTAL SECTION                                                   -->
+    <!-- ======================================================================= -->
+    <section id="section-client" class="hidden max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+      <!-- Top Welcome & Official Download Banner -->
+      <div class="bg-gradient-to-r from-surface-card via-surface-elevated/80 to-surface-card border border-outline-soft rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-primary-light bg-primary-brand/15 border border-primary-light/25 px-2.5 py-1 rounded-full mb-3">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            Portal de Cliente
+          </span>
+          <h2 class="font-display font-black text-2xl sm:text-3xl text-white tracking-tight">Mis Licencias</h2>
+          <p class="text-sm text-[#8d90a2] mt-1">
+            Sesión iniciada como <strong id="client-email-display" class="text-white"></strong>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <a id="client-download-btn"
+            href="https://github.com/DiegoMonteroCRC/taekwondo-kyorugi-instalador/releases/latest"
+            target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-brand hover:bg-[#004ee8] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-lg shadow-primary-brand/20">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span id="client-download-label">Descargar Última Versión</span>
+          </a>
+          <a href="https://wa.me/50670812041?text=Hola%20TKD%20Judge%20Systems,%20necesito%20ayuda%20con%20mi%20licencia"
+            target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold uppercase tracking-wider transition-colors">
+            Soporte WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <!-- Client Licenses Grid -->
+      <div id="client-licenses-container" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+
+      <!-- Claim Existing License Box -->
+      <div class="bg-surface-card border border-outline-soft rounded-2xl p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h3 class="font-display font-bold text-base text-white">¿Ya tienes una clave de licencia?</h3>
+            <p class="text-xs text-[#8d90a2] mt-1">
+              Si compraste una licencia antes de crear tu cuenta y aún no aparece aquí, ingrésala para vincularla a tu correo.
+            </p>
+          </div>
+          <form id="claim-license-form" class="flex flex-col sm:flex-row gap-2 w-full md:w-auto md:min-w-[380px]">
+            <input id="claim-license-input" type="text" required placeholder="Ej: TKD-2026-XXXX-XXXX"
+              class="flex-1 rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand focus:ring-1 focus:ring-primary-brand text-xs font-mono uppercase tracking-wider text-white px-3.5 py-2.5">
+            <button id="claim-license-btn" type="submit"
+              class="px-4 py-2.5 rounded-lg bg-surface-elevated hover:bg-primary-brand border border-outline-soft hover:border-primary-brand text-white text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap">
+              Vincular Clave
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- ADMIN PANEL SECTION                                                     -->
+    <!-- ======================================================================= -->
+    <section id="section-admin" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <!-- Admin Top Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="px-2 py-0.5 rounded bg-gold-accent/15 border border-gold-accent/40 text-gold-accent text-[10px] font-mono font-bold uppercase tracking-widest">
+              Panel Administrativo
+            </span>
+            <span id="admin-last-sync" class="text-[11px] text-[#8d90a2] font-mono"></span>
+          </div>
+          <h1 class="font-display font-black text-2xl sm:text-3xl text-white tracking-tight">
+            Gestión de Usuarios y Licencias
+          </h1>
+        </div>
+
+        <button id="btn-open-create-modal" type="button"
+          class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary-brand hover:bg-[#004ee8] text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-primary-brand/25 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Nueva Licencia</span>
+        </button>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-surface-card border border-outline-soft rounded-xl p-4 sm:p-5">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-[#8d90a2]">Activas / Vigentes</div>
+          <div id="kpi-active" class="text-2xl sm:text-3xl font-display font-black text-emerald-400 mt-1">0</div>
+          <div id="kpi-unactivated" class="text-[11px] text-[#8d90a2] mt-1">0 sin activar aún</div>
+        </div>
+        <div class="bg-surface-card border border-outline-soft rounded-xl p-4 sm:p-5">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-[#8d90a2]">Por Vencer (≤ 7 días)</div>
+          <div id="kpi-expiring" class="text-2xl sm:text-3xl font-display font-black text-amber-400 mt-1">0</div>
+          <div class="text-[11px] text-[#8d90a2] mt-1">Listas para renovar</div>
+        </div>
+        <div class="bg-surface-card border border-outline-soft rounded-xl p-4 sm:p-5">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-[#8d90a2]">Vencidas / Bloqueadas</div>
+          <div id="kpi-inactive" class="text-2xl sm:text-3xl font-display font-black text-rose-400 mt-1">0</div>
+          <div class="text-[11px] text-[#8d90a2] mt-1">Expiradas, suspendidas o revocadas</div>
+        </div>
+        <div class="bg-surface-card border border-outline-soft rounded-xl p-4 sm:p-5">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-[#8d90a2]">Demos (4h)</div>
+          <div id="kpi-trials" class="text-2xl sm:text-3xl font-display font-black text-primary-light mt-1">0</div>
+          <div class="text-[11px] text-[#8d90a2] mt-1">Equipos registrados</div>
+        </div>
+      </div>
+
+      <!-- Admin Navigation Tabs -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-outline-soft pb-3">
+        <button type="button" data-admin-tab="licenses"
+          class="admin-tab-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors bg-primary-brand text-white">
+          Licencias (<span id="tab-count-licenses">0</span>)
+        </button>
+        <button type="button" data-admin-tab="trials"
+          class="admin-tab-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors bg-surface-card text-[#8d90a2] hover:text-white border border-outline-soft">
+          Demos / Equipos (<span id="tab-count-trials">0</span>)
+        </button>
+        <button type="button" data-admin-tab="audit"
+          class="admin-tab-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors bg-surface-card text-[#8d90a2] hover:text-white border border-outline-soft">
+          Auditoría de Seguridad (<span id="tab-count-audit">0</span>)
+        </button>
+      </div>
+
+      <!-- TAB 1: LICENSES -->
+      <div id="admin-tab-licenses" class="space-y-4">
+        <!-- Filters Bar -->
+        <div class="bg-surface-card border border-outline-soft rounded-xl p-4 flex flex-col md:flex-row gap-3">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-[#8d90a2] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input id="filter-search" type="text" placeholder="Buscar por cliente, correo, clave, equipo o HWID..."
+              class="w-full pl-10 pr-4 py-2 rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand focus:ring-1 focus:ring-primary-brand text-xs text-white placeholder-[#64687d]">
+          </div>
+          <select id="filter-status"
+            class="rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2">
+            <option value="ALL">Estado: Todos</option>
+            <option value="ACTIVE">Activas vigentes</option>
+            <option value="UNACTIVATED">Sin activar aún</option>
+            <option value="EXPIRING">Por vencer (≤ 7d)</option>
+            <option value="EXPIRED">Vencidas</option>
+            <option value="BLOCKED">Suspendidas / Revocadas</option>
+          </select>
+          <select id="filter-plan"
+            class="rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2">
+            <option value="ALL">Plan: Todos</option>
+            <option value="ANNUAL">Anual</option>
+            <option value="MONTHLY">Mensual</option>
+            <option value="WEEKLY">Semanal</option>
+            <option value="TRIAL">Demo / Trial</option>
+          </select>
+        </div>
+
+        <!-- Licenses Table -->
+        <div class="bg-surface-card border border-outline-soft rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-soft bg-surface-lowest/70 text-[11px] font-mono uppercase tracking-wider text-[#8d90a2]">
+                  <th class="py-3.5 px-4">Cliente / Correo</th>
+                  <th class="py-3.5 px-4">Clave de Licencia</th>
+                  <th class="py-3.5 px-4">Equipo Vinculado</th>
+                  <th class="py-3.5 px-4">Plan &amp; Estado</th>
+                  <th class="py-3.5 px-4">Tiempo Restante</th>
+                  <th class="py-3.5 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="admin-licenses-tbody" class="divide-y divide-outline-soft/50 text-xs"></tbody>
+            </table>
+          </div>
+          <div id="admin-licenses-empty" class="hidden py-12 text-center text-sm text-[#8d90a2]">
+            No se encontraron licencias con los filtros seleccionados.
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: TRIALS -->
+      <div id="admin-tab-trials" class="hidden space-y-4">
+        <div class="bg-amber-950/30 border border-amber-500/30 rounded-xl p-4 text-xs text-amber-200/90 leading-relaxed">
+          Aquí aparecen todas las computadoras que ya utilizaron su Demo gratuita de 4 horas. El botón <strong>Resetear en Servidor</strong> libera el HWID en Supabase (si deseas dar una nueva prueba en ese mismo equipo físico, recuerda que también puedes emitirles una licencia semanal/temporal).
+        </div>
+        <div class="bg-surface-card border border-outline-soft rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-soft bg-surface-lowest/70 text-[11px] font-mono uppercase tracking-wider text-[#8d90a2]">
+                  <th class="py-3.5 px-4">Cliente / Academia</th>
+                  <th class="py-3.5 px-4">Equipo &amp; HWID</th>
+                  <th class="py-3.5 px-4">Clave Demo</th>
+                  <th class="py-3.5 px-4">Inicio / Vencimiento</th>
+                  <th class="py-3.5 px-4 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="admin-trials-tbody" class="divide-y divide-outline-soft/50 text-xs"></tbody>
+            </table>
+          </div>
+          <div id="admin-trials-empty" class="hidden py-12 text-center text-sm text-[#8d90a2]">
+            Aún no hay equipos registrados con versión Demo.
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: SECURITY AUDIT -->
+      <div id="admin-tab-audit" class="hidden space-y-4">
+        <div class="bg-surface-card border border-outline-soft rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-soft bg-surface-lowest/70 text-[11px] font-mono uppercase tracking-wider text-[#8d90a2]">
+                  <th class="py-3.5 px-4">Fecha / Hora</th>
+                  <th class="py-3.5 px-4">Resultado</th>
+                  <th class="py-3.5 px-4">Clave Intentada</th>
+                  <th class="py-3.5 px-4">HWID</th>
+                  <th class="py-3.5 px-4">Motivo</th>
+                </tr>
+              </thead>
+              <tbody id="admin-audit-tbody" class="divide-y divide-outline-soft/50 text-xs"></tbody>
+            </table>
+          </div>
+          <div id="admin-audit-empty" class="hidden py-12 text-center text-sm text-[#8d90a2]">
+            Sin registros de auditoría recientes.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: CREATE / EDIT LICENSE                                              -->
+  <!-- ========================================================================= -->
+  <div id="modal-license" class="hidden fixed inset-0 z-[80] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-surface-card border border-outline-soft rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-auto">
+      <div class="px-6 py-4 border-b border-outline-soft flex items-center justify-between bg-surface-elevated/50">
+        <h3 id="modal-license-title" class="font-display font-bold text-base text-white">Nueva Licencia</h3>
+        <button type="button" data-close-modal="modal-license" class="text-[#8d90a2] hover:text-white p-1">✕</button>
+      </div>
+
+      <form id="license-form" class="p-6 space-y-4 text-xs">
+        <input type="hidden" id="lic-id">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="lic-customer-name" class="block font-semibold text-[#c3c5d9] mb-1.5">Cliente / Academia *</label>
+            <input id="lic-customer-name" type="text" required placeholder="Ej: Academia Tigres TKD"
+              class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2.5">
+          </div>
+          <div>
+            <label for="lic-customer-email" class="block font-semibold text-[#c3c5d9] mb-1.5">Correo del Cliente</label>
+            <input id="lic-customer-email" type="email" placeholder="cliente@correo.com (opcional)"
+              class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2.5">
+          </div>
+        </div>
+
+        <div id="lic-key-group">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="lic-key" class="block font-semibold text-[#c3c5d9]">Clave de Licencia (opcional)</label>
+            <button id="btn-generate-key" type="button" class="text-[11px] text-primary-light hover:underline">
+              Generar aleatoria
+            </button>
+          </div>
+          <input id="lic-key" type="text" placeholder="Déjalo vacío para generar automáticamente"
+            class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs font-mono uppercase tracking-wider text-white px-3 py-2.5">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="lic-plan" class="block font-semibold text-[#c3c5d9] mb-1.5">Tipo de Plan</label>
+            <select id="lic-plan"
+              class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2.5">
+              <option value="WEEKLY">Semanal (7 días)</option>
+              <option value="MONTHLY" selected>Mensual (30 días)</option>
+              <option value="ANNUAL">Anual (365 días)</option>
+              <option value="TRIAL">Demo / Trial (1 día)</option>
+            </select>
+          </div>
+          <div>
+            <label for="lic-days" class="block font-semibold text-[#c3c5d9] mb-1.5">Duración (Días)</label>
+            <input id="lic-days" type="number" min="1" max="3650" required value="30"
+              class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2.5">
+          </div>
+        </div>
+
+        <!-- Only shown when CREATING -->
+        <div id="lic-activate-now-group" class="flex items-start gap-2.5 p-3 rounded-lg bg-surface-lowest border border-outline-soft">
+          <input id="lic-activate-now" type="checkbox"
+            class="mt-0.5 rounded bg-surface-card border-outline-soft text-primary-brand focus:ring-primary-brand">
+          <label for="lic-activate-now" class="text-[11px] text-[#c3c5d9] leading-relaxed cursor-pointer">
+            <strong>Iniciar conteo de días desde hoy.</strong> Si se deja desmarcado, los días comenzarán a correr cuando el cliente active la clave en su PC.
+          </label>
+        </div>
+
+        <!-- Only shown when EDITING -->
+        <div id="lic-edit-only-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="lic-status" class="block font-semibold text-[#c3c5d9] mb-1.5">Estado</label>
+            <select id="lic-status"
+              class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2.5">
+              <option value="ACTIVE">ACTIVA</option>
+              <option value="SUSPENDED">SUSPENDIDA</option>
+              <option value="REVOKED">REVOCADA</option>
+            </select>
+          </div>
+          <div>
+            <label for="lic-expires-at" class="block font-semibold text-[#c3c5d9] mb-1.5">Fecha de Vencimiento</label>
+            <input id="lic-expires-at" type="datetime-local"
+              class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2.5">
+            <p class="text-[10px] text-[#8d90a2] mt-1">Déjalo vacío si aún no se ha activado.</p>
+          </div>
+        </div>
+
+        <div>
+          <label for="lic-notes" class="block font-semibold text-[#c3c5d9] mb-1.5">Notas internas</label>
+          <textarea id="lic-notes" rows="2" placeholder="Ej: Pagado por SINPE, torneo nacional..."
+            class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-xs text-white px-3 py-2"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-outline-soft">
+          <button type="button" data-close-modal="modal-license"
+            class="px-4 py-2 rounded-lg bg-surface-elevated hover:bg-outline-soft text-[#c3c5d9] font-semibold">
+            Cancelar
+          </button>
+          <button id="lic-submit-btn" type="submit"
+            class="px-5 py-2 rounded-lg bg-primary-brand hover:bg-[#004ee8] text-white font-bold uppercase tracking-wider shadow">
+            Guardar Licencia
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: EXTEND / RENEW LICENSE                                             -->
+  <!-- ========================================================================= -->
+  <div id="modal-extend" class="hidden fixed inset-0 z-[80] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface-card border border-outline-soft rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-outline-soft flex items-center justify-between bg-surface-elevated/50">
+        <h3 class="font-display font-bold text-base text-white">Renovar / Extender Tiempo</h3>
+        <button type="button" data-close-modal="modal-extend" class="text-[#8d90a2] hover:text-white p-1">✕</button>
+      </div>
+
+      <form id="extend-form" class="p-6 space-y-4 text-xs">
+        <input type="hidden" id="extend-lic-id">
+        <div class="p-3.5 rounded-lg bg-surface-lowest border border-outline-soft space-y-1">
+          <div id="extend-lic-customer" class="font-bold text-white text-sm"></div>
+          <div id="extend-lic-key" class="font-mono text-primary-light"></div>
+          <div id="extend-lic-current" class="text-[#8d90a2]"></div>
+        </div>
+
+        <div>
+          <span class="block font-semibold text-[#c3c5d9] mb-2">Accesos rápidos</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-quick-days="7"
+              class="quick-days-btn py-2 rounded-lg bg-surface-elevated hover:bg-primary-brand/25 border border-outline-soft hover:border-primary-brand text-white font-bold">
+              +7 días
+            </button>
+            <button type="button" data-quick-days="30"
+              class="quick-days-btn py-2 rounded-lg bg-surface-elevated hover:bg-primary-brand/25 border border-outline-soft hover:border-primary-brand text-white font-bold">
+              +30 días
+            </button>
+            <button type="button" data-quick-days="365"
+              class="quick-days-btn py-2 rounded-lg bg-surface-elevated hover:bg-primary-brand/25 border border-outline-soft hover:border-primary-brand text-white font-bold">
+              +365 días
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="extend-days-input" class="block font-semibold text-[#c3c5d9] mb-1.5">Días a agregar</label>
+          <input id="extend-days-input" type="number" min="1" max="3650" required value="30"
+            class="w-full rounded-lg bg-surface-lowest border border-outline-soft focus:border-primary-brand text-sm text-white px-3.5 py-2.5">
+          <p class="text-[11px] text-[#8d90a2] mt-1.5">
+            Si la licencia ya venció, los días se sumarán a partir de hoy y se reactivará automáticamente.
+          </p>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-outline-soft">
+          <button type="button" data-close-modal="modal-extend"
+            class="px-4 py-2 rounded-lg bg-surface-elevated hover:bg-outline-soft text-[#c3c5d9] font-semibold">
+            Cancelar
+          </button>
+          <button id="extend-submit-btn" type="submit"
+            class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase tracking-wider">
+            Aplicar Renovación
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="relative z-10 border-t border-outline-soft/60 bg-surface-lowest py-6 text-xs text-[#8d90a2]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <span>© 2025-2026 TKD Judge Systems • Portal Oficial</span>
+      <div class="flex items-center gap-4">
+        <a href="../index.html" class="hover:text-white transition-colors">Inicio</a>
+        <a href="aviso-legal.html" class="hover:text-white transition-colors">Aviso Legal</a>
+        <a href="politica-privacidad.html" class="hover:text-white transition-colors">Privacidad</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../assets/js/portal.js"></script>
+</body>
+
+</html>

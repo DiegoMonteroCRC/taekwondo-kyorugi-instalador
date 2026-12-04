@@ -11,6 +11,16 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
 
 [[redirects]]
+  from = "/portal"
+  to = "/pages/portal.html"
+  status = 200
+
+[[redirects]]
+  from = "/portal.html"
+  to = "/pages/portal.html"
+  status = 200
+
+[[redirects]]
   from = "/aviso-legal"
   to = "/pages/aviso-legal.html"
   status = 200
