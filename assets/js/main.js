@@ -84,3 +84,75 @@ function prefillContact(tipo) {
   }
 }
 
+// =========================================================================
+// 4. DETECCIÓN AUTOMÁTICA DEL ÚLTIMO RELEASE EN GITHUB
+// =========================================================================
+window.addEventListener('DOMContentLoaded', async () => {
+  const downloadBtn = document.getElementById('download-demo-btn');
+  const downloadLabel = document.getElementById('download-demo-label');
+  if (!downloadBtn) return;
+
+  const REPO = 'DiegoMonteroCRC/taekwondo-kyorugi-instalador';
+  const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const CACHE_KEY = 'tkd_latest_release_v1';
+  const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
+
+  const applyRelease = (info) => {
+    if (!info || !info.downloadUrl) return;
+    downloadBtn.href = info.downloadUrl;
+    if (info.isDirectAsset && info.assetName) {
+      downloadBtn.setAttribute('download', info.assetName);
+    }
+    if (downloadLabel && info.version) {
+      downloadLabel.textContent = `Descargar Demo Windows (${info.version})`;
+    }
+  };
+
+  try {
+    const cachedRaw = sessionStorage.getItem(CACHE_KEY);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached && cached.savedAt && Date.now() - cached.savedAt < CACHE_TTL_MS) {
+        applyRelease(cached);
+        return;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
+    const res = await fetch(API_URL, {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+
+    const preferredAsset =
+      assets.find((a) => /\.zip$/i.test(a.name) && /portable/i.test(a.name)) ||
+      assets.find((a) => /\.zip$/i.test(a.name)) ||
+      assets.find((a) => /\.exe$/i.test(a.name)) ||
+      assets[0] ||
+      null;
+
+    const releaseInfo = {
+      version: data.tag_name || '',
+      downloadUrl: preferredAsset?.browser_download_url || data.html_url || downloadBtn.href,
+      assetName: preferredAsset?.name || '',
+      isDirectAsset: Boolean(preferredAsset?.browser_download_url),
+      savedAt: Date.now(),
+    };
+
+    applyRelease(releaseInfo);
+
+    try {
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify(releaseInfo));
+    } catch {
+      // ignore storage errors
+    }
+  } catch {
+    // Si falla la consulta, el enlace mantiene el fallback oficial a /releases/latest
+  }
+});
+
